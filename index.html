@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="description" content="WIRATAMA: Jawara Nusantara — Game Aksi Bela Diri 3D Nusantara oleh Tim SiHitamGames Studio" />
+  <meta name="theme-color" content="#0d0f14" />
+  <title>WIRATAMA: Jawara Nusantara | SiHitamGames Studio</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+  <script async src="https://cdn.jsdelivr.net/npm/es-module-shims@1.10.0/dist/es-module-shims.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app-root">
+    <!-- 3D Viewport Canvas -->
+    <canvas id="game-canvas" aria-label="Arena Pertarungan 3D Wiratama"></canvas>
+
+    <!-- Portrait Orientation Prompt for Mobile -->
+    <div id="rotate-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card compact-card center-text">
+        <div class="ornament-divider">❖</div>
+        <h2>Putar Perangkat Anda</h2>
+        <p>Untuk pengalaman pertarungan 3D dan kendali yang optimal, gunakan mode lanskap (mendatar).</p>
+        <button id="btn-dismiss-rotate" class="btn btn-secondary">Tetap Lanjutkan</button>
+      </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="overlay-screen active">
+      <div class="panel-card compact-card center-text">
+        <p class="studio-badge">SIHITAMGAMES STUDIO MEMPERSEMBAHKAN</p>
+        <h1 class="game-title-sm">WIRATAMA</h1>
+        <p class="subtitle-gold">JAWARA NUSANTARA</p>
+        <div class="progress-track">
+          <div id="loading-bar" class="progress-fill" style="width: 15%"></div>
+        </div>
+        <p id="loading-status" class="muted-text">Menyiapkan arena 3D &amp; pusaka Nusantara...</p>
+        <p id="loading-error-detail" class="error-text hidden"></p>
+        <div id="loading-retry-box" class="modal-actions center-actions hidden">
+          <button id="btn-retry-webgl" class="btn btn-primary">Coba Muat Ulang WebGL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="overlay-screen hidden">
+      <div class="menu-backdrop-vignette"></div>
+      <div class="main-menu-container">
+        <header class="hero-header">
+          <span class="studio-tag">KARYA TIM SIHITAMGAMES STUDIO</span>
+          <h1 class="main-logo">WIRATAMA</h1>
+          <p class="main-subtitle">JAWARA NUSANTARA</p>
+          <p class="permadeath-notice">
+            ⚠ Aturan Perjalanan: Kekalahan dalam duel akan mereset seluruh progres perjalanan dari awal.
+          </p>
+        </header>
+
+        <nav class="main-nav" aria-label="Menu Utama">
+          <button id="btn-new-journey" class="btn btn-primary btn-lg">Mulai Perjalanan</button>
+          <button id="btn-continue-journey" class="btn btn-gold btn-lg hidden">Lanjutkan Perjalanan</button>
+          <div class="nav-row">
+            <button id="btn-open-codex" class="btn btn-secondary">Codex Budaya</button>
+            <button id="btn-open-controls" class="btn btn-secondary">Perangkat &amp; Kontrol</button>
+          </div>
+          <div class="nav-row">
+            <button id="btn-open-settings" class="btn btn-secondary">Pengaturan</button>
+            <button id="btn-open-credits" class="btn btn-secondary">Kredit</button>
+          </div>
+        </nav>
+
+        <footer class="menu-footer">
+          <span id="active-profile-label">Pendekar: Kelana</span>
+          <span>•</span>
+          <span id="active-device-label">Perangkat: Auto Detect</span>
+          <span>•</span>
+          <span id="renderer-mode-label">v3.2.0 Three.js 3D</span>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Player Name Input Modal -->
+    <div id="name-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+      <div class="panel-card">
+        <span class="eyebrow">PROLOG — NAMA YANG BELUM TERUKIR</span>
+        <h2 id="name-modal-title">Siapa Nama Pendekarmu?</h2>
+        <p class="body-text">
+          Nama ini akan terukir dalam kisah perjalanan antar-perguruan di kepulauan Nusantara.
+          Jika gugur dalam duel, seluruh progres perjalanan akan direset ke awal.
+        </p>
+        <form id="name-form" novalidate>
+          <label for="player-name-input" class="input-label">Nama Pendekar (3–16 karakter)</label>
+          <input
+            type="text"
+            id="player-name-input"
+            class="text-input"
+            minlength="3"
+            maxlength="16"
+            placeholder="Contoh: Wiratama / Kelana"
+            autocomplete="off"
+          />
+          <p id="name-error-msg" class="error-text hidden">Nama pendekar harus terdiri dari 3 hingga 16 karakter.</p>
+          <div class="modal-actions">
+            <button type="button" id="btn-cancel-name" class="btn btn-secondary">Batal</button>
+            <button type="submit" class="btn btn-primary">Mulai Perjalanan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Combat HUD -->
+    <div id="combat-hud" class="hud-layer hidden">
+      <div class="hud-top-bar">
+        <!-- Player Status -->
+        <div class="fighter-hud player-side">
+          <div class="fighter-meta">
+            <span id="hud-player-name" class="fighter-name">PENDEKAR</span>
+            <span id="hud-player-weapon" class="weapon-pill">Tangan Kosong</span>
+          </div>
+          <div class="bar-frame hp-frame">
+            <div id="hud-player-hp-delay" class="bar-delay"></div>
+            <div id="hud-player-hp" class="bar-fill hp-player-fill"></div>
+            <span id="hud-player-hp-text" class="bar-numeric hidden">100 / 100</span>
+          </div>
+          <div class="bar-frame stamina-frame">
+            <div id="hud-player-stamina" class="bar-fill stamina-fill"></div>
+          </div>
+        </div>
+
+        <!-- Center Stage & Pause Info -->
+        <div class="hud-center-box">
+          <span id="hud-stage-tag" class="stage-pill">PROLOG</span>
+          <span id="hud-stage-title" class="stage-name-hud">Nama yang Belum Terukir</span>
+          <div class="hud-quick-actions">
+            <button id="btn-hud-pause" class="icon-btn" title="Jeda (Esc)" aria-label="Jeda Permainan">❚❚</button>
+            <button id="btn-hud-debug" class="icon-btn debug-toggle" title="Toggle Hitbox 3D" aria-label="Debug Hitbox">⊞</button>
+          </div>
+        </div>
+
+        <!-- Enemy Status -->
+        <div class="fighter-hud enemy-side">
+          <div class="fighter-meta right-align">
+            <span id="hud-boss-badge" class="boss-pill hidden">BOSS • FASE 1</span>
+            <span id="hud-enemy-name" class="fighter-name">LAWAN</span>
+          </div>
+          <div class="bar-frame hp-frame">
+            <div id="hud-enemy-hp-delay" class="bar-delay"></div>
+            <div id="hud-enemy-hp" class="bar-fill hp-enemy-fill"></div>
+            <span id="hud-enemy-hp-text" class="bar-numeric hidden">100 / 100</span>
+          </div>
+          <div class="bar-frame stamina-frame">
+            <div id="hud-enemy-stamina" class="bar-fill stamina-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Announcements & Combo -->
+      <div id="round-banner" class="round-banner hidden">BERSIAP</div>
+      <div id="telegraph-banner" class="telegraph-banner hidden">⚠ SERANGAN KUAT!</div>
+
+      <div id="combo-display" class="combo-box hidden">
+        <span id="combo-count" class="combo-num">2</span>
+        <span class="combo-label">RANGKAIAN JURUS</span>
+      </div>
+
+      <!-- Control Hint Bar (Desktop / Gamepad) -->
+      <div id="control-hint-strip" class="control-hint-strip">
+        <span>[A/D] Gerak</span>
+        <span>[W] Lompat</span>
+        <span>[S] Runduk</span>
+        <span>[Shift] Elak</span>
+        <span>[J] Cepat</span>
+        <span>[K] Kuat</span>
+        <span>[L] Tangkis</span>
+      </div>
+
+      <!-- Mobile Multi-Touch Controls -->
+      <div id="touch-controls" class="touch-layer hidden" aria-label="Kontrol Sentuh">
+        <div class="touch-left-pad">
+          <button class="touch-btn dir-btn" data-action="left" aria-label="Kiri">◀</button>
+          <button class="touch-btn dir-btn" data-action="right" aria-label="Kanan">▶</button>
+          <button class="touch-btn dir-btn sm-dir" data-action="down" aria-label="Runduk">▼</button>
+          <button class="touch-btn dir-btn sm-dir" data-action="up" aria-label="Lompat">▲</button>
+        </div>
+        <div class="touch-right-pad">
+          <button class="touch-btn act-btn btn-evade" data-action="evade">ELAK</button>
+          <button class="touch-btn act-btn btn-guard" data-action="guard">TANGKIS</button>
+          <button class="touch-btn act-btn btn-light" data-action="light">CEPAT</button>
+          <button class="touch-btn act-btn btn-heavy" data-action="heavy">KUAT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cinematic Dialogue Overlay -->
+    <div id="dialogue-overlay" class="dialogue-layer hidden">
+      <div class="letterbox-top"></div>
+      <div class="dialogue-stage-card">
+        <div class="speaker-header">
+          <span id="dialogue-speaker" class="speaker-name">Ki Ageng</span>
+          <span id="dialogue-role" class="speaker-role">Guru Padepokan</span>
+        </div>
+        <p id="dialogue-text" class="dialogue-body"></p>
+        <div class="dialogue-footer">
+          <span id="dialogue-progress" class="muted-text">1 / 3</span>
+          <div class="dialogue-btns">
+            <button id="btn-skip-dialogue" class="btn btn-secondary btn-sm">Lewati</button>
+            <button id="btn-next-dialogue" class="btn btn-primary btn-sm">Lanjut ▸</button>
+          </div>
+        </div>
+      </div>
+      <div class="letterbox-bottom"></div>
+    </div>
+
+    <!-- Weapon Choice Modal (Stage 4) -->
+    <div id="weapon-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card wide-card">
+        <span class="eyebrow">STAGE 4 — PILIHAN PUSAKA</span>
+        <h2>Pilih Satu Senjata untuk Perjalanan Ini</h2>
+        <p class="body-text">
+          Senjata bukan jalan pintas menuju kemenangan, melainkan perpanjangan dari watak pendekarnya.
+          Pilihan ini berlaku hingga akhir perjalanan.
+        </p>
+        <div class="weapon-grid">
+          <article class="weapon-card">
+            <div class="weapon-badge">PRESISI &amp; DAYA KEJUT</div>
+            <h3>Keris Pusaka</h3>
+            <p class="weapon-desc">
+              Bilah ber-luk dengan jangkauan menengah dan daya hancur tinggi. Membutuhkan ketepatan waktu karena jeda pemulihannya lebih panjang.
+            </p>
+            <ul class="stat-list">
+              <li><span>Daya Serang</span><strong>★★★★★</strong></li>
+              <li><span>Jangkauan</span><strong>★★★★☆</strong></li>
+              <li><span>Kecepatan</span><strong>★★★☆☆</strong></li>
+              <li><span>Efek Stagger</span><strong>Tinggi</strong></li>
+            </ul>
+            <p class="cultural-snippet">
+              <strong>Konteks Budaya:</strong> Dalam tradisi Jawa dan sejumlah wilayah Nusantara, keris dihormati sebagai karya tempa logam dan warisan budaya dengan ragam dapur serta pamor, bukan sekadar alat tempur.
+            </p>
+            <button id="btn-choose-keris" class="btn btn-gold full-width">Pilih Keris Pusaka</button>
+          </article>
+
+          <article class="weapon-card">
+            <div class="weapon-badge">KELINCAHAN &amp; KOMBO CEPAT</div>
+            <h3>Karambit Kembar</h3>
+            <p class="weapon-desc">
+              Bilah melengkung jarak dekat yang sangat lincah. Pemulihan singkat memudahkan rangkaian serangan beruntun dan tekanan jarak rapat.
+            </p>
+            <ul class="stat-list">
+              <li><span>Daya Serang</span><strong>★★★☆☆</strong></li>
+              <li><span>Jangkauan</span><strong>★★☆☆☆</strong></li>
+              <li><span>Kecepatan</span><strong>★★★★★</strong></li>
+              <li><span>Rangkaian Kombo</span><strong>Sangat Tinggi</strong></li>
+            </ul>
+            <p class="cultural-snippet">
+              <strong>Konteks Budaya:</strong> Berakar dari tradisi Minangkabau di Sumatra Barat, karambit terinspirasi bentuk cakar harimau dan memiliki tradisi penggunaan tersendiri yang berbeda dari keris.
+            </p>
+            <button id="btn-choose-karambit" class="btn btn-primary full-width">Pilih Karambit Kembar</button>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pause-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card compact-card">
+        <span class="eyebrow">SIMULASI DIJEDA</span>
+        <h2>Jeda Pertarungan</h2>
+        <div class="stack-buttons">
+          <button id="btn-resume-game" class="btn btn-primary">Lanjutkan Duel</button>
+          <button id="btn-pause-controls" class="btn btn-secondary">Perangkat &amp; Kontrol</button>
+          <button id="btn-pause-settings" class="btn btn-secondary">Pengaturan Audio &amp; Visual</button>
+          <button id="btn-quit-to-menu" class="btn btn-danger">Keluar ke Menu Utama</button>
+        </div>
+        <p class="muted-text small-note">
+          Catatan: Keluar ke menu utama akan menghentikan pertarungan saat ini; progres stage yang telah selesai tetap tersimpan.
+        </p>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card">
+        <span class="eyebrow">KONFIGURASI SISTEM</span>
+        <h2>Pengaturan</h2>
+        <div class="settings-grid">
+          <div class="setting-row">
+            <label for="opt-master-vol">Volume Utama (<span id="val-master-vol">80%</span>)</label>
+            <input type="range" id="opt-master-vol" min="0" max="100" value="80" />
+          </div>
+          <div class="setting-row">
+            <label for="opt-music-vol">Volume Musik Gamelan (<span id="val-music-vol">60%</span>)</label>
+            <input type="range" id="opt-music-vol" min="0" max="100" value="60" />
+          </div>
+          <div class="setting-row">
+            <label for="opt-sfx-vol">Volume Efek Suara (<span id="val-sfx-vol">85%</span>)</label>
+            <input type="range" id="opt-sfx-vol" min="0" max="100" value="85" />
+          </div>
+          <div class="setting-row">
+            <label for="opt-shake">Getaran Kamera (Screen Shake)</label>
+            <select id="opt-shake" class="select-input">
+              <option value="normal">Normal</option>
+              <option value="low">Rendah</option>
+              <option value="off">Mati</option>
+            </select>
+          </div>
+          <div class="setting-row checkbox-row">
+            <input type="checkbox" id="opt-reduced-motion" />
+            <label for="opt-reduced-motion">Kurangi Gerakan &amp; Kilatan (Reduced Motion)</label>
+          </div>
+          <div class="setting-row checkbox-row">
+            <input type="checkbox" id="opt-show-numbers" />
+            <label for="opt-show-numbers">Tampilkan Angka HP &amp; Damage</label>
+          </div>
+          <div class="setting-row checkbox-row">
+            <input type="checkbox" id="opt-debug-hitbox" />
+            <label for="opt-debug-hitbox">Mode Debug Hitbox &amp; Hurtbox 3D</label>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-settings" class="btn btn-primary">Simpan &amp; Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Device & Controls Modal -->
+    <div id="controls-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card wide-card">
+        <span class="eyebrow">DUKUNGAN MULTI-PERANGKAT</span>
+        <h2>Perangkat &amp; Kontrol</h2>
+        <div class="device-selector-bar">
+          <label for="opt-input-mode">Mode Perangkat:</label>
+          <select id="opt-input-mode" class="select-input">
+            <option value="auto">Auto Detect (Otomatis)</option>
+            <option value="keyboard">Laptop / Desktop (Keyboard)</option>
+            <option value="touch">Smartphone (Layar Sentuh)</option>
+            <option value="gamepad">Gamepad / Controller</option>
+          </select>
+          <span id="gamepad-status-pill" class="status-pill">Gamepad: Tidak Terdeteksi</span>
+        </div>
+
+        <div class="controls-columns">
+          <div class="control-box">
+            <h3>Keyboard (Desktop)</h3>
+            <ul>
+              <li><strong>A / D</strong> atau <strong>← / →</strong> : Maju / Mundur</li>
+              <li><strong>W</strong> atau <strong>Spasi</strong> : Lompat</li>
+              <li><strong>S</strong> atau <strong>↓</strong> : Runduk (Low Stance)</li>
+              <li><strong>Shift</strong> : Elak Cepat (Evade + I-Frames)</li>
+              <li><strong>J</strong> : Serangan Cepat</li>
+              <li><strong>K</strong> : Serangan Kuat</li>
+              <li><strong>L</strong> : Tangkis (Guard / Tepat waktu = Parry)</li>
+              <li><strong>Esc</strong> : Jeda Permainan</li>
+            </ul>
+          </div>
+          <div class="control-box">
+            <h3>Smartphone &amp; Gamepad</h3>
+            <ul>
+              <li><strong>Layar Sentuh:</strong> D-pad arah di kiri, tombol aksi di kanan (mendukung multi-touch).</li>
+              <li><strong>Gamepad D-Pad / Stick Kiri:</strong> Bergerak &amp; Runduk</li>
+              <li><strong>Tombol Bawah (A / Cross):</strong> Lompat</li>
+              <li><strong>Tombol Kiri (X / Square):</strong> Serangan Cepat</li>
+              <li><strong>Tombol Atas (Y / Triangle):</strong> Serangan Kuat</li>
+              <li><strong>Tombol Kanan (B / Circle) / R1:</strong> Elak Cepat</li>
+              <li><strong>L1 / L2 / R2:</strong> Tangkis (Guard)</li>
+              <li><strong>Start:</strong> Jeda</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-close-controls" class="btn btn-primary">Selesai</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cultural Codex Modal -->
+    <div id="codex-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card wide-card">
+        <span class="eyebrow">ARSIP PENGETAHUAN NUSANTARA</span>
+        <h2>Codex Budaya &amp; Bela Diri</h2>
+        <p class="body-text">
+          Catatan budaya terbuka seiring langkahmu menyelesaikan setiap babak perjalanan.
+        </p>
+        <div id="codex-list" class="codex-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-close-codex" class="btn btn-primary">Tutup Codex</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credits Modal -->
+    <div id="credits-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card">
+        <span class="eyebrow">TENTANG KARYA</span>
+        <h2>WIRATAMA: Jawara Nusantara</h2>
+        <p class="body-text">
+          Dikembangkan oleh <strong>Tim SiHitamGames Studio</strong> sebagai karya interaktif yang mengangkat keberagaman nilai bela diri, etika perguruan, dan warisan budaya kepulauan Nusantara dalam dunia fiksi.
+        </p>
+        <ul class="credit-list">
+          <li><strong>Pengembang Utama:</strong> Tim SiHitamGames Studio</li>
+          <li><strong>Engine Grafis 3D:</strong> Three.js (WebGL2 &amp; WebGL1 Adaptive ES Modules)</li>
+          <li><strong>Sintesis Audio:</strong> Web Audio API (Tangga Nada Slendro &amp; Pelog Prosedural)</li>
+          <li><strong>Catatan Budaya:</strong> Seluruh tokoh, perguruan, dan konflik dalam game ini bersifat fiksi dan menghormati keragaman tradisi bela diri Indonesia.</li>
+        </ul>
+        <div class="modal-actions">
+          <button id="btn-close-credits" class="btn btn-primary">Kembali</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Clear / Defeat / Epilog Result Modal -->
+    <div id="result-modal" class="overlay-screen hidden" role="dialog" aria-modal="true">
+      <div class="panel-card wide-card center-text">
+        <span id="result-eyebrow" class="eyebrow">HASIL PERTARUNGAN</span>
+        <h2 id="result-title" class="result-heading">KEMENANGAN</h2>
+        <p id="result-message" class="body-text"></p>
+
+        <div id="result-cultural-box" class="cultural-highlight-box hidden">
+          <h4 id="result-cultural-title">Catatan Budaya Terbuka</h4>
+          <p id="result-cultural-text"></p>
+        </div>
+
+        <div id="result-stats-box" class="stats-summary-bar"></div>
+
+        <div class="modal-actions center-actions">
+          <button id="btn-result-primary" class="btn btn-primary btn-lg">Lanjutkan Perjalanan</button>
+          <button id="btn-result-secondary" class="btn btn-secondary hidden">Kembali ke Menu Utama</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
